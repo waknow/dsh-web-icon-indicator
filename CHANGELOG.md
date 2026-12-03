@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.6.0...v0.7.0) (2026-12-03)
+
+### Added
+
+* mirror each sidebar workspace's state on its folder icon ([65aafbf](https://github.com/waknow/dsh-web-icon-indicator/commit/65aafbfa77e5a0ef280694892e60d052e1b90ed3))
+
 ## [0.6.0](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.5.2...v0.6.0) (2026-09-24)
 
 ### Added
