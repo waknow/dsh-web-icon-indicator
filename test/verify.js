@@ -102,7 +102,7 @@ function makeCtx(opts = {}) {
   const timers = [];
   let agentsList = [];
   const ctx = {
-    get: (k) => (k === "config" ? {} : undefined),
+    get: (k) => (k === "config" ? {} : k === "workspaceRegistry" ? opts.workspaceRegistry : undefined),
     webServer: {
       register: (r) => routes.push(r),
       tapIndex: (fn) => taps.push(fn),
@@ -886,6 +886,108 @@ const { default: plugin } = await import(new URL("../lib/index.js", import.meta.
 }
 
 // ============================================================================
+// PART 1c — sidebar workspace aggregation (folder icons)
+// ============================================================================
+{
+  const membership = () => [
+    { id: "wsA", sessionIds: ["s1", "s2"] },
+    { id: "wsB", sessionIds: ["s3"] },
+  ];
+  const setup = (registry) => {
+    const h = makeCtx({
+      workspaceRegistry: registry === undefined
+        ? { list: membership, archivedSessionIds: [] }
+        : registry,
+    });
+    plugin.apply(h.ctx, {});
+    return h;
+  };
+  const status = (h) => {
+    const res = fakeRes();
+    h.routes.find((r) => r.kind === "exact").handler(null, res);
+    return JSON.parse(res.body);
+  };
+
+  // H31a membership -> per-workspace aggregates; ungrouped takes the rest; an
+  // idle-only workspace must be absent (its native folder stays untouched).
+  const h = setup();
+  h.setAgents([
+    { id: "s1", status: "running" },
+    { id: "s2", status: "running" },
+    { id: "s3", status: "idle" },
+    { id: "s4", status: "running" },
+  ]);
+  let s = status(h);
+  eq("H31a per-workspace aggregate + ungrouped",
+    {
+      keys: Object.keys(s.workspaces).sort(),
+      a: s.workspaces.wsA.state,
+      aN: s.workspaces.wsA.active,
+      u: s.workspaces[""].state,
+      uN: s.workspaces[""].active,
+      since: typeof s.workspaces.wsA.since,
+    },
+    { keys: ["", "wsA"], a: "running", aN: 2, u: "running", uN: 1, since: "number" });
+  ok("H31a2 the favicon aggregate is unchanged by the new field",
+    s.state === "running" && s.active === 3, JSON.stringify({ state: s.state, active: s.active }));
+
+  // H31b a subagent's state folds into its PARENT session's workspace: the
+  // sidebar shows one row per root session, so the count must not grow, while
+  // the workspace state still escalates to asking (favicon parity).
+  h.setAgents([
+    { id: "s1", status: "running", session: { header: {} } },
+    { id: "s2", status: "running" },
+    { id: "s5", status: "running", session: { header: { origin: "subagent", parentSession: "s1" } } },
+    { id: "s4", status: "running" },
+  ]);
+  emit(h.onHandlers, "tools/pre-execute", { name: "ask_user_question", agent: { id: "s5" } }, () => {});
+  s = status(h);
+  eq("H31b subagent asking folds into the parent workspace",
+    { a: s.workspaces.wsA.state, aN: s.workspaces.wsA.active, u: s.workspaces[""].state },
+    { a: "asking", aN: 2, u: "running" });
+  ok("H31b2 the favicon still counts every agent", s.active === 4, "active=" + s.active);
+
+  // H31c the done hold belongs to the workspace aggregate, then drops out.
+  const hd = setup();
+  hd.setAgents([{ id: "s1", status: "running" }]);
+  status(hd); // record lastSeen=running
+  hd.setAgents([{ id: "s1", status: "idle" }]);
+  let sd = status(hd); // reconcile flips running->done
+  eq("H31c done hold counts in the workspace",
+    { state: sd.workspaces.wsA.state, active: sd.workspaces.wsA.active },
+    { state: "done", active: 1 });
+  const done = hd.timers.find((t) => !t.fired && t.cb);
+  done.cb();
+  sd = status(hd);
+  ok("H31d done expiry removes the workspace entry", !("wsA" in sd.workspaces),
+    JSON.stringify(sd.workspaces));
+
+  // H31e archived sessions never light a folder (the sidebar hides them).
+  const ha = setup({ list: membership, archivedSessionIds: ["s1"] });
+  ha.setAgents([{ id: "s1", status: "running" }, { id: "s4", status: "running" }]);
+  const sa = status(ha);
+  ok("H31e archived session excluded from its workspace",
+    !("wsA" in sa.workspaces) && sa.workspaces[""].active === 1,
+    JSON.stringify(sa.workspaces));
+
+  // H31f a host without the registry service omits the field entirely.
+  const hn = makeCtx();
+  plugin.apply(hn.ctx, {});
+  hn.setAgents([{ id: "s1", status: "running" }]);
+  const sn = status(hn);
+  ok("H31f no registry -> no workspaces field",
+    !("workspaces" in sn) && sn.state === "running" && Object.keys(sn.states).length === 4);
+
+  // H31g a throwing registry degrades instead of failing the status route.
+  const ht = makeCtx({ workspaceRegistry: { list() { throw new Error("boom"); } } });
+  plugin.apply(ht.ctx, {});
+  ht.setAgents([{ id: "s1", status: "running" }]);
+  const st2 = status(ht);
+  ok("H31g registry failure -> status still serves without workspaces",
+    !("workspaces" in st2) && st2.state === "running");
+}
+
+// ============================================================================
 // PART 2 — browser injected script (real template, VM + DOM/fetch/rAF stubs)
 // ============================================================================
 function makeFakeLink(initialHref, attrs) {
@@ -923,9 +1025,85 @@ function makeFakeLink(initialHref, attrs) {
   };
 }
 
+
+/**
+ * Minimal detached-DOM element for the sidebar workspace tests: the injected
+ * script appends an <img> into a React-managed <span> and hides the native
+ * <svg> with an injected style sheet, so the stub needs real child lists
+ * (appendChild/removeChild), attributes and a `style` bag.
+ */
+function makeFakeElement(tag) {
+  const attrs = {};
+  const element = {
+    tagName: String(tag).toUpperCase(),
+    isConnected: true,
+    parentNode: null,
+    children: [],
+    style: {},
+    textContent: "",
+    setAttribute(k, v) {
+      if (v === null || v === undefined) delete attrs[k];
+      else attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return k in attrs ? attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+    },
+    appendChild(child) {
+      if (child.parentNode && child.parentNode !== element) child.parentNode.removeChild(child);
+      child.parentNode = element;
+      child.isConnected = true;
+      element.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const at = element.children.indexOf(child);
+      if (at !== -1) element.children.splice(at, 1);
+      child.parentNode = null;
+      child.isConnected = false;
+      return child;
+    },
+    remove() {
+      if (element.parentNode) element.parentNode.removeChild(element);
+      else element.isConnected = false;
+    },
+    querySelector(sel) {
+      if (String(sel) !== "svg") return null;
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (c.tagName === "SVG") return c;
+          const found = walk(c);
+          if (found) return found;
+        }
+        return null;
+      };
+      return walk(element);
+    },
+  };
+  return element;
+}
+/** A sidebar workspace row: div[data-row-key] > span(folder slot) > svg. */
+function makeFakeWorkspaceRow(key) {
+  const row = makeFakeElement("div");
+  row.setAttribute("data-row-key", "workspace:" + key);
+  const slot = makeFakeElement("span");
+  const glyph = makeFakeElement("svg");
+  slot.appendChild(glyph);
+  row.appendChild(slot);
+  return { key, row, slot, glyph };
+}
+
 class BrowserDriver {
-  constructor({ initialHref = "http://orig.example/favicon.ico", states = DEFAULT_STATES, withFileReader = false, links, matchMedia } = {}) {
+  constructor({ initialHref = "http://orig.example/favicon.ico", states = DEFAULT_STATES, withFileReader = false, links, matchMedia, workspaceRows = [] } = {}) {
     this.links = links || [makeFakeLink(initialHref)];
+    // Sidebar workspace rows the injected script decorates (B20). Each row is
+    // a div[data-row-key="workspace:<key>"] whose first child is the folder
+    // slot span carrying the native glyph svg, mirroring the real UI.
+    this.wsRows = workspaceRows.map((key) => makeFakeWorkspaceRow(key));
+    this.headChildren = []; // nodes appended to document.head (the injected <style>)
+    this.now = 1700000000000; // controllable Date.now() for the wall-clock loops
     this.matchMedia = matchMedia || (() => true); // a plain page: nothing is media-scoped
     this.removed = []; // nodes detached by the script, in order
     // Model a node swap faithfully (a real replaceChild does NOT copy the old
@@ -952,7 +1130,8 @@ class BrowserDriver {
     };
     for (const l of this.links) patchSwap(l);
     const origCreate = (attrs) => patchSwap(makeFakeLink("", attrs));
-    this.rafQueue = [];
+    this.rafNext = 1;
+    this.rafPending = new Map();
     this.pollFn = null;
     this.queue = [];
     this.aborts = []; // AbortController stubs handed to fetch, in request order
@@ -974,22 +1153,31 @@ class BrowserDriver {
         // [rel~='icon'] matches the real selector; 'icon' as a bare word keeps
         // the historic `sel.includes("icon")` stub behavior for other callers.
         querySelectorAll: (sel) => ctrl.querySelectorAll(sel),
-        createElement: () => origCreate(),
-        head: { appendChild() {} },
+        // <link> keeps the favicon stub; the workspace decorator also creates
+        // a <style> and an <img>, which need the detached-DOM element.
+        createElement: (tag) => (String(tag) === "link" ? origCreate() : makeFakeElement(tag)),
+        head: { appendChild: (node) => { ctrl.headChildren.push(node); node.isConnected = true; } },
       },
       matchMedia: (q) => ({ matches: !!ctrl.matchMedia(q), media: q }),
       location: { origin: "http://localhost:3080" },
+      // The workspace loop phases off the wall clock (so a hidden tab still
+      // gets a frame at the poll); make it deterministic for the tests.
+      Date: { now: () => ctrl.now },
       setInterval: (fn) => {
         ctrl.pollFn = fn;
         return 1;
       },
       clearInterval() {},
+      // Two independent rAF loops can be alive at once now (favicon + folder
+      // icons), so cancellation must target ONE handle instead of draining a
+      // shared queue (the old blunt clear would silently kill the other loop).
       requestAnimationFrame: (cb) => {
-        ctrl.rafQueue.push(cb);
-        return ctrl.rafQueue.length;
+        const id = ctrl.rafNext++;
+        ctrl.rafPending.set(id, cb);
+        return id;
       },
-      cancelAnimationFrame: () => {
-        ctrl.rafQueue.length = 0; // a new loop invalidates any stale steps
+      cancelAnimationFrame: (id) => {
+        ctrl.rafPending.delete(id);
       },
       // Minimal AbortController so the script's deadline-bounded fetch path runs
       // inside the VM; tests can drive abort() through d.aborts[i].
@@ -1030,8 +1218,28 @@ class BrowserDriver {
   // The `[rel~='icon']` selector the script uses, resolved against the stub
   // DOM: detached nodes are gone, so a normalized/removed link stops matching.
   querySelectorAll(sel) {
+    if (sel.includes("data-row-key")) {
+      // The workspace folder selector: return the rows the test declared.
+      return this.wsRows.map((r) => r.row).filter((n) => n.isConnected);
+    }
     if (!sel.includes("icon")) return [];
     return this.links.filter((l) => l.isConnected);
+  }
+  /** Add a workspace row after construction (simulates a sidebar update). */
+  addWorkspaceRow(key) {
+    const entry = makeFakeWorkspaceRow(key);
+    this.wsRows.push(entry);
+    return entry;
+  }
+  /** The declared row for a workspace key, or undefined. */
+  wsRow(key) {
+    return this.wsRows.find((r) => r.key === String(key));
+  }
+  /** Decoded <img> frame for a workspace row (the decorator's glyph). */
+  wsFrame(key) {
+    const entry = this.wsRow(key);
+    const img = entry && entry.slot.__dshWicImg;
+    return img ? decodeURIComponent(img.getAttribute("src") || "") : "";
   }
   /** The link the browser would actually honour: the LAST connected one
    * (the last connected is what a browser resolves an unscoped rel=icon to). */
@@ -1094,7 +1302,16 @@ class BrowserDriver {
     await tick();
   }
   raf(ts) {
-    this.rafQueue.shift()(ts);
+    // Fire ONE step of every loop pending at call time (favicon + workspace
+    // icons can both be alive). A step re-arms itself through
+    // requestAnimationFrame, which lands in the map AFTER the snapshot, so it
+    // is not advanced twice in one call.
+    const ids = Array.from(this.rafPending.keys());
+    for (const id of ids) {
+      const cb = this.rafPending.get(id);
+      this.rafPending.delete(id);
+      cb(ts);
+    }
   }
 }
 
@@ -1366,6 +1583,134 @@ console.log("\n=== Part 2: browser injected script ===");
     "before=" + beforeRepaint + " now=" + dark.links.length + " connected=" +
     dark.links.map((l) => (l.isConnected ? "+" : "-")).join("") +
     " href=" + dark.href.slice(0, 60));
+
+  // B20 sidebar workspace folder icons. A workspace with active sessions
+  // shows the SAME frame the favicon would (whale at 1, count block at >=2),
+  // built from that workspace's own aggregate; a workspace with no active
+  // session keeps the native folder, and an old-host payload (no `workspaces`
+  // key) clears every injected glyph.
+  const ws = new BrowserDriver({ workspaceRows: ["wsA", "wsB", ""] });
+  await ws.ready({ state: "idle", active: 0, states: DEFAULT_STATES });
+  ok("B20a no workspaces payload leaves the native folders untouched",
+    !ws.wsRow("wsA").slot.__dshWicImg &&
+    ws.wsRow("wsA").slot.getAttribute("data-dsh-wic") === null &&
+    ws.headChildren.length === 0);
+
+  await ws.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  const slotA = ws.wsRow("wsA").slot;
+  ok("B20b an active workspace paints the favicon's whale frame",
+    slotA.getAttribute("data-dsh-wic") === "1" &&
+    !!slotA.__dshWicImg &&
+    ws.wsFrame("wsA").includes("M48.8354") &&
+    ws.wsFrame("wsA").includes("FACC15"),
+    ws.wsFrame("wsA").slice(0, 120));
+  ok("B20c the native glyph is hidden by the injected attribute rule",
+    ws.headChildren.some((n) => String(n.textContent).includes("span[data-dsh-wic]")) &&
+    String(ws.headChildren[0].textContent).includes("display:none"),
+    ws.headChildren.map((n) => n.textContent).join(" | "));
+  ok("B20d an idle workspace keeps its native folder",
+    !ws.wsRow("wsB").slot.__dshWicImg &&
+    ws.wsRow("wsB").slot.getAttribute("data-dsh-wic") === null);
+
+  await ws.poll({
+    state: "running", active: 3, states: DEFAULT_STATES,
+    workspaces: {
+      wsA: { state: "running", active: 2 },
+      "": { state: "asking", active: 3 },
+    },
+  });
+  ok("B20e >=2 active sessions -> the favicon count block",
+    ws.wsFrame("wsA").includes(">2<") && ws.wsFrame("wsA").includes('rx="11"'),
+    ws.wsFrame("wsA").slice(0, 160));
+  ok("B20f the Ungrouped row (empty key) paints too",
+    ws.wsRow("").slot.getAttribute("data-dsh-wic") === "1" &&
+    ws.wsFrame("").includes(">3<") && ws.wsFrame("").includes("E5484D"),
+    ws.wsFrame("").slice(0, 160));
+
+  await ws.poll({ state: "idle", active: 0, states: DEFAULT_STATES, workspaces: {} });
+  ok("B20g no active sessions restores every folder",
+    !ws.wsRow("wsA").slot.__dshWicImg &&
+    ws.wsRow("wsA").slot.getAttribute("data-dsh-wic") === null &&
+    !ws.wsRow("").slot.__dshWicImg &&
+    !ws.wsRow("wsB").slot.__dshWicImg);
+
+  // An OLDER host omits the field: even an active row must fall back.
+  await ws.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  await ws.poll({ state: "running", active: 1, states: DEFAULT_STATES });
+  ok("B20h a payload without workspaces clears the injected glyphs",
+    !ws.wsRow("wsA").slot.__dshWicImg &&
+    ws.wsRow("wsA").slot.getAttribute("data-dsh-wic") === null);
+
+  // Animated workspace effects run on their own loop, phased off the wall
+  // clock so a hidden tab still advances at the poll rate.
+  const anim = new BrowserDriver({ workspaceRows: ["wsA"] });
+  await anim.ready({ state: "idle", active: 0, states: DEFAULT_STATES });
+  await anim.poll({
+    state: "idle", active: 0, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "asking", active: 1 } },
+  });
+  const firstFrame = anim.wsFrame("wsA");
+  anim.now += 400; // one blink toggle (default asking speed 400)
+  anim.raf(anim.now);
+  const secondFrame = anim.wsFrame("wsA");
+  ok("B20i the folder frame animates on the same effect clock",
+    firstFrame.includes("E5484D") && secondFrame.includes("FACC15") && firstFrame !== secondFrame,
+    firstFrame.slice(0, 80) + " -> " + secondFrame.slice(0, 80));
+
+  // A row that appears AFTER the payload was received (React mounts it later)
+  // is picked up by the next poll.
+  const late = new BrowserDriver({ workspaceRows: [] });
+  await late.ready({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsLate: { state: "running", active: 1 } },
+  });
+  const lateRow = late.addWorkspaceRow("wsLate");
+  ok("B20j a not-yet-mounted row is left alone", !lateRow.slot.__dshWicImg);
+  await late.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsLate: { state: "running", active: 1 } },
+  });
+  ok("B20k the next poll decorates a newly mounted workspace row",
+    lateRow.slot.getAttribute("data-dsh-wic") === "1" &&
+    late.wsFrame("wsLate").includes("M48.8354"),
+    late.wsFrame("wsLate").slice(0, 120));
+
+  // The style sheet is created once for the life of the page (re-created only
+  // if the head drops it), not once per row or per poll.
+  await ws.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  ok("B20l the hiding rule is injected exactly once",
+    ws.headChildren.length === 1 &&
+    String(ws.headChildren[0].textContent).includes("span[data-dsh-wic]"),
+    "styles=" + ws.headChildren.length);
+
+  // A strict CSP can refuse data: images. The decorator must give the native
+  // folder back (and stop retrying) instead of leaving a hidden glyph.
+  const broken = new BrowserDriver({ workspaceRows: ["wsA"] });
+  await broken.ready({ state: "idle", active: 0, states: DEFAULT_STATES });
+  await broken.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  const brokenImg = broken.wsRow("wsA").slot.__dshWicImg;
+  ok("B20m the frame image is present before the failure", !!brokenImg);
+  brokenImg.onerror();
+  ok("B20n a refused data: image restores the native folder",
+    !broken.wsRow("wsA").slot.__dshWicImg &&
+    broken.wsRow("wsA").slot.getAttribute("data-dsh-wic") === null);
+  await broken.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  ok("B20o after a refusal the decorator stays off", !broken.wsRow("wsA").slot.__dshWicImg);
 }
 
 // ============================================================================
@@ -1373,7 +1718,7 @@ console.log("\n=== Part 2: browser injected script ===");
 // ============================================================================
 console.log("\n=== Part 3: bigNumUri rendering ===");
 {
-  const bigNumSrc = extractBlock(TEMPLATE, "function bigNumUri(fill) {");
+  const bigNumSrc = extractBlock(TEMPLATE, "function bigNumUri(fill, count) {");
   // bigNumUri memoizes through cachedUri, so the extracted slice needs that
   // helper too (plus the map it closes over).
   const cachedUriSrc = extractBlock(TEMPLATE, "function cachedUri(kind, fill, build) {");
@@ -1383,11 +1728,11 @@ console.log("\n=== Part 3: bigNumUri rendering ===");
     const n = parseInt(h, 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
-  const makeBigNum = (ACTIVE) =>
-    new Function(
-      "ACTIVE", "BIG_NUM_RX", "hexToRgb", "encodeURIComponent", "URI_CACHE",
-      cachedUriSrc + "\n" + bigNumSrc + "\nreturn bigNumUri;"
-    )(ACTIVE, 11, hexToRgbStub, (s) => s, new Map());
+  const bigNumUriFn = new Function(
+    "BIG_NUM_RX", "hexToRgb", "encodeURIComponent", "URI_CACHE",
+    cachedUriSrc + "\n" + bigNumSrc + "\nreturn bigNumUri;"
+  )(11, hexToRgbStub, (s) => s, new Map());
+  const makeBigNum = (count) => (fill) => bigNumUriFn(fill, count);
 
   // contrast: dark/red/green -> white text; bright -> dark text
   for (const [fill, wantFg] of [

@@ -9,7 +9,7 @@ Agent operating instructions for `dsh-web-icon-indicator` — a DSH (DeepSeek Ha
 ```bash
 # Manual verification loop (the only way to validate changes):
 dsh plugin --profile web add <this-repo-path>            # install into web profile
-curl http://localhost:3080/dsh-web-icon-status.json      # aggregated state JSON: {"state","since","active","states","defaultColor","warnings"} (defaultColor is null when unset)
+curl http://localhost:3080/dsh-web-icon-status.json      # aggregated state JSON: {"state","since","active","states","defaultColor","warnings","workspaces"} (defaultColor is null when unset; workspaces is omitted on hosts without a workspace registry)
 ```
 
 ## Upstream DSH source
@@ -195,6 +195,14 @@ settings-page change.
 3. Extend the `DshWebIconIndicatorAggregate.state` union in `lib/types/index.d.ts`.
 4. Update the state tables in **both** READMEs (and the card's `STATE_NAMES` / `EDITABLE_STATES` in `lib/client.js` if the card should edit it). `EDITABLE_STATES` excludes `idle`: the card gives idle no detail row (its single color is the top-level `defaultColor` field, with no animation), while the host still honors a `states.idle` entry that arrives through the composition entry for backward compatibility.
 
+### Change the sidebar workspace folder indicator
+The sidebar groups sessions under per-workspace rows (`div[data-row-key="workspace:<workspaceId>"]`, `""` = Ungrouped) whose first child is the folder glyph slot (`span` → icon `svg`). There is **no public slot for that glyph**, so the injected script decorates it from the outside:
+
+- **Host (`lib/index.js`)**: `sessionSnapshot()` is the one per-request state fold (live agents + done-hold records; the favicon aggregate and the workspace aggregate both read it). `workspaceStates()` weakly reads `ctx.get("workspaceRegistry")` — never add it to `inject`, since hosts without that service must stay activatable — builds session→workspace membership from `list()`, hides `archivedSessionIds`, folds subagent agents into the root session via `session.header.parentSession`, and returns `{ [workspaceId]: { state, since, active } }` with only `active ≥ 1` entries. The status route adds it as the additive `workspaces` field and **omits the key entirely** when the registry is missing/throwing. `active` here counts active **root sessions** (what the sidebar shows), not agents.
+- **Browser (`INJECTED_SCRIPT`)**: `frameFor(state, count, t)` is the single frame builder (favicon `frameAt()` delegates with the global `ACTIVE`). The workspace block keeps its own `WS` payload, its own `WS_RAF` loop (wall-clock phased, so hidden tabs keep the last poll frame), and a `MutationObserver` that repaints when React re-creates rows. For an active workspace it sets `data-dsh-wic` on the folder span (an injected `<style>` hides every child that is not `data-dsh-wic-glyph`), appends a 16px `<img>` frame, and clears both once the workspace is inactive. Never mutate React's `className`/children or remove its glyph node — the attribute rule is what survives re-renders.
+- **Tests**: host coverage is `H31a–H31g` (membership/ungrouped/done hold/archived/missing or throwing registry/subagent folding) and the browser side is `B20a–B20k` (whale, count block, idle restore, old-host payload, animation clock, late-mounted rows). `makeCtx()` accepts `workspaceRegistry`; `BrowserDriver` accepts `workspaceRows` and builds `div[data-row-key] > span > svg` stubs.
+- **Docs**: both READMEs describe the feature and its "DOM decoration degrades silently" caveat. No new config key, no client-half change, no `package.json` change.
+
 ### Declare or change the DSH host requirement (`engines.dsh`)
 `package.json` → `engines.dsh` is the plugin's declared DSH host floor. The
 dsh-market card reads the **published npm `latest` manifest** (via its
@@ -379,13 +387,15 @@ Additionally verify manually:
 1. Open the DSH Web GUI tab and watch the favicon.
 2. Trigger an `ask_user_question` tool call → favicon must blink yellow/red for at least `askingHoldMs`.
 3. End a turn → `done` icon for `doneHoldMs`, then back to `idle`.
-4. `curl` the status endpoint to confirm the aggregate `{ state, since, active, states, defaultColor, warnings }` JSON.
+4. `curl` the status endpoint to confirm the aggregate `{ state, since, active, states, defaultColor, warnings, workspaces }` JSON (the `workspaces` key is absent when the host composes no workspace registry).
 5. With ≥2 agents active at once, the favicon must show the full-frame count block; back to the whale at ≤1.
 6. Stop the DSH host → the tab must NOT lose its icon (it shows the cached data-URI copy of the original favicon, or the last plugin frame); restart the host → the live icon returns within ~1 s without a tab reload.
+7. With sessions in ≥2 sidebar workspaces, the workspace folder icons must match each workspace's own aggregate (whale at 1 active session, count block at ≥2, native folder at 0); collapse a group and confirm its folder still shows the state (the host aggregates, not the DOM), and hover it to confirm the chevron replaces the glyph like the native folder.
 
 ## Constraints (do not break)
 
 - Keep the aggregate priority `asking > running > done > idle` — the aggregation logic depends on this order.
+- Keep the sidebar workspace indicator **feature-detected**: `ctx.get("workspaceRegistry")` stays a weak read (never in `inject`), the `workspaces` status key is omitted when unavailable, and the DOM decoration must degrade to the untouched native folder (no throwing, no removing React-owned nodes). Do not add a config key or client-half code for it.
 - Keep `asking` as a pin that overlays the agent's real status; only the `scheduleAskCheck` timer may unpin it.
 - Keep `reconcile()` (runs on every status request against `agents.list()`) — `agent/status` idle delivery is not guaranteed at turn end.
 - Keep all animation in the browser script: favicons do not play SVG CSS animations, so every effect (`blink`, `breath`, `rainbow`, `heartbeat`, `bounce`, …) must be produced by JS rebuilding the data-URI each `requestAnimationFrame` tick and swapping the favicon `href`. Never add in-image SVG animation to `base.svg`. Browsers pause `requestAnimationFrame` in hidden tabs, so `apply()` paints the first frame synchronously (state changes show even while hidden) and the 1 s `poll()` repaints on unchanged states: animated states get a wall-clock frame (`ANIM_START` + `Date.now()` phase — coarse ≈ poll-rate background animation, full-speed rAF when visible), static states repaint (self-heal). Keep those fallback paths working when touching the animation loop.

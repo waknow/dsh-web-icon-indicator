@@ -140,6 +140,35 @@ export interface DshWebIconIndicatorAggregate {
    * Added with the `defaultColor` key; older browser bundles ignore the key.
    */
   warnings: DshWebIconColorWarning[];
+  /**
+   * Per-workspace aggregation for the sidebar folder icons, keyed by
+   * `workspaceId`; the empty key `""` is the sidebar's "Ungrouped" row. Only
+   * workspaces with at least one active session are listed.
+   *
+   * **Omitted entirely** when the host composes no `workspaceRegistry` service
+   * (older DSH lines): the injected script then leaves every native folder
+   * icon untouched. An older browser bundle simply ignores the key.
+   */
+  workspaces?: Record<string, DshWebIconWorkspaceState>;
+}
+
+/**
+ * Aggregate state of one workspace, used to paint that workspace's folder
+ * icon with the same frame the favicon uses. A workspace with no active
+ * session is absent from {@link DshWebIconIndicatorAggregate.workspaces}, so
+ * its native folder icon stays unchanged.
+ */
+export interface DshWebIconWorkspaceState {
+  /** Highest-priority state across the workspace's active sessions. */
+  state: DshWebIconStateName;
+  /** Epoch millis when that state was first entered. */
+  since: number;
+  /**
+   * Number of active **visible root sessions** in the workspace (subagent
+   * agents fold into their parent session and never add to the count). When
+   * it is > 1 the folder shows the favicon's full-frame number block.
+   */
+  active: number;
 }
 
 /**
