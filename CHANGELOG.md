@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.7.0...v0.7.1) (2026-12-04)
+
+### Fixed
+
+* paint the idle whale white on a dark browser colour scheme ([a99160c](https://github.com/waknow/dsh-web-icon-indicator/commit/a99160ca9c15e8d723ae9ebb8f48ed0dbc14cf98)) — fixes [#1](https://github.com/waknow/dsh-web-icon-indicator/issues/1)
+
 ## [0.7.0](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.6.0...v0.7.0) (2026-12-03)
 
 ### Added
