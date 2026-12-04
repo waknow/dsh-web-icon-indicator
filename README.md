@@ -16,6 +16,7 @@ Browser tab favicon reflects the current DSH session state — `idle` / `running
 ## ✨ What it does
 
 - **Live session state on the tab favicon** — the browser-tab icon mirrors `idle` / `running` / `asking` / `done` (aggregate priority: `asking` > `running` > `done` > `idle`), so background tabs tell you at a glance what your agents are doing — including `ask_user_question` prompts and approval / sandbox-escalation waits, which pin the icon to `asking`.
+- **Dark-scheme aware** — the built-in idle whale follows the browser's colour scheme: near-black (`#1a1a1a`) on a light tab strip, white (`#ffffff`) on a dark one, mirroring the shell's own `favicon.svg` / `favicon-dark.svg` pair. A `defaultColor` you set yourself is painted as-is in both schemes, so an instance-identifying colour keeps working.
 - **One SVG, recolored & animated in the browser** — ships a single whale template ([`icons/base.svg`](./icons/base.svg)); every state, color and frame is rendered client-side as a `data:image/svg+xml` URI. No per-color icon files.
 - **Six built-in effects** — `static`, `blink`, `breath`, `rainbow`, `heartbeat`, `bounce` — all driven by JavaScript, since favicons don't play SVG CSS animations.
 - **Fully configurable, applied live** — every state's color, effect and cycle speed, plus the asking/done hold timings, apply to the running tab within ~1 s — no reload, no restart.
@@ -47,7 +48,7 @@ The four default states, exactly as they appear in the browser tab (the `asking`
 
 | State | Default color | Default effect |
 | --- | --- | --- |
-| `idle` | `#1a1a1a` — deep whale (replaceable with `defaultColor`) | `static` |
+| `idle` | `#1a1a1a` — deep whale (replaceable with `defaultColor`); `#ffffff` instead when the browser colour scheme is dark | `static` |
 | `running` | `#FACC15` — yellow | `static` |
 | `asking` | `#E5484D` ⇄ `#FACC15` — red/yellow | `blink` (400 ms) |
 | `done` | `#22A06B` — green | `static`, stays `doneHoldMs`, then back to `idle` |
@@ -138,7 +139,7 @@ they are intentionally **not** part of the settings page's live form (they are
 | `iconPathPrefix` | `/dsh-web-icon-indicator` | URL prefix `base.svg` is served under — **registration-time (composition entry only)** |
 | `askingHoldMs` | `3500` | Minimum visibility of the asking state |
 | `doneHoldMs` | `5000` | Time the done state stays before falling back to idle |
-| `defaultColor` | *(unset)* | Default icon color (the idle whale's primary) — tell multiple DSH instances apart. Warns when it is too close to another state's color |
+| `defaultColor` | *(unset)* | Default icon color (the idle whale's primary) — tell multiple DSH instances apart. Painted verbatim in both colour schemes; only the unset default follows the scheme. Warns when it is too close to another state's color |
 | `states` | see below | Per-state visual config |
 
 > The Plugins-page artwork is **not** a config key — it comes from
@@ -365,7 +366,7 @@ The favicon is a plain image, so browsers never run the SVG's own CSS/JS animati
 Known limitations (current as of Safari 26.3):
 
 - **Favicons have their own cache.** Chrome keeps a favicon database, Firefox a `favicons.sqlite`, and **Safari a system-level icon cache** — none of which a normal *clear cache* touches, and WebKit even caches the "no icon" case. That is why a changed icon can linger for an existing tab. The plugin already mitigates this: it serves `base.svg` and the status endpoint with `Cache-Control: no-store`, bundles a freshness query (`?t=Date.now()`) on its fetches, and replaces the `<link rel=icon>` node on each state change.
-- **A theme-scoped favicon pair must be collapsed first (DSH ≥ 0.1.7).** The shell's `index.html` ships *two* `rel=icon` links — `favicon-dark.svg` for `prefers-color-scheme: dark` and `favicon.svg` for light — because up to `0.1.6-alpha.2` there was exactly one. A browser resolves the favicon to the **last connected link whose `media` matches**, so repainting only the first one left the tab showing the shell's icon no matter what the session did. The plugin now normalizes the set to a single always-matching link at startup (keeping the variant your scheme selects) before painting. If you are on a version before 0.5.2 and the tab icon simply never changes, this is why.
+- **A theme-scoped favicon pair must be collapsed first (DSH ≥ 0.1.7).** The shell's `index.html` ships *two* `rel=icon` links — `favicon-dark.svg` for `prefers-color-scheme: dark` and `favicon.svg` for light — because up to `0.1.6-alpha.2` there was exactly one. A browser resolves the favicon to the **last connected link whose `media` matches**, so repainting only the first one left the tab showing the shell's icon no matter what the session did. The plugin now normalizes the set to a single always-matching link at startup (keeping the variant your scheme selects) before painting. If you are on a version before 0.5.2 and the tab icon simply never changes, this is why. That collapse is also why the plugin owns the dark-scheme ink itself: the unset idle colour is resolved per scheme (`#1a1a1a` light / `#ffffff` dark, the same call the shell's pair makes), and a scheme flip while the tab is open repaints at once through a fresh `<link>` node (Safari only notices a replaced one).
 - **Safari renders SVG favicons but ignores their internal CSS** — no `@media`, no `prefers-color-scheme`, no CSS animation. So all recoloring must be baked into each frame's markup (which the plugin does) rather than driven by CSS variables.
 - **`data:`-URI SVG favicons are unreliable in Safari** (WebKit bug 236616, still open; reproduced on Safari 17.6). The plugin currently builds each frame as a `data:image/svg+xml` URI, so on Safari the tab icon may not render at all — the biggest known gap.
 - **Dynamic JS updates in Safari are hit-or-miss;** they may require a reload, and Safari "locks onto" the first icon it sees. There is no guaranteed, spec-supported way to swap a favicon live in Safari today.

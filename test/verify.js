@@ -1096,7 +1096,7 @@ function makeFakeWorkspaceRow(key) {
 }
 
 class BrowserDriver {
-  constructor({ initialHref = "http://orig.example/favicon.ico", states = DEFAULT_STATES, withFileReader = false, links, matchMedia, workspaceRows = [] } = {}) {
+  constructor({ initialHref = "http://orig.example/favicon.ico", states = DEFAULT_STATES, withFileReader = false, links, matchMedia, scheme, workspaceRows = [] } = {}) {
     this.links = links || [makeFakeLink(initialHref)];
     // Sidebar workspace rows the injected script decorates (B20). Each row is
     // a div[data-row-key="workspace:<key>"] whose first child is the folder
@@ -1104,7 +1104,16 @@ class BrowserDriver {
     this.wsRows = workspaceRows.map((key) => makeFakeWorkspaceRow(key));
     this.headChildren = []; // nodes appended to document.head (the injected <style>)
     this.now = 1700000000000; // controllable Date.now() for the wall-clock loops
-    this.matchMedia = matchMedia || (() => true); // a plain page: nothing is media-scoped
+    // Default fake chrome: a plain LIGHT page. Answering the dark query with
+    // `true` (the old blanket `() => true`) would now be read as "dark browser
+    // chrome" by the idle ink, so every unconfigured driver must say light.
+    this.matchMedia = matchMedia || ((q) => !String(q).includes("dark"));
+    // Colour scheme either pinned by a predicate above (query string -> bool) or
+    // declared with `scheme: "light" | "dark"`. The declared form also lets a
+    // test FLIP it mid-flight (setScheme), which is what the browser does on an
+    // OS theme change and what the injected script's change listener answers.
+    this.schemeDark = scheme === undefined ? undefined : scheme === "dark";
+    this.mqListeners = []; // `change` listeners the script registered
     this.removed = []; // nodes detached by the script, in order
     // Model a node swap faithfully (a real replaceChild does NOT copy the old
     // node's attributes) and keep `links` in sync with the live DOM. The script
@@ -1140,6 +1149,11 @@ class BrowserDriver {
     const context = vm.createContext({
       window: {
         __DSH_WEB_ICON_INDICATOR__: false,
+        // In a browser window === globalThis, so window.matchMedia is the same
+        // function the script also reads bare. The stub has to carry it: the
+        // favicon-link normalization, the theme-aware idle ink and its change
+        // listener all go through window.matchMedia.
+        matchMedia: (q) => ctrl.mediaQueryList(q),
         addEventListener(ev, fn) {
           if (ev === "visibilitychange") ctrl.visFn = fn; // capture for the B18 test
         },
@@ -1158,7 +1172,7 @@ class BrowserDriver {
         createElement: (tag) => (String(tag) === "link" ? origCreate() : makeFakeElement(tag)),
         head: { appendChild: (node) => { ctrl.headChildren.push(node); node.isConnected = true; } },
       },
-      matchMedia: (q) => ({ matches: !!ctrl.matchMedia(q), media: q }),
+      matchMedia: (q) => ctrl.mediaQueryList(q),
       location: { origin: "http://localhost:3080" },
       // The workspace loop phases off the wall clock (so a hidden tab still
       // gets a frame at the poll); make it deterministic for the tests.
@@ -1215,6 +1229,42 @@ class BrowserDriver {
     this.context = context;
     vm.runInContext(buildScript(states), context);
   }
+  /** A MediaQueryList stub. `matches` follows the fake scheme and `change`
+   * listeners are captured so setScheme() can fire them — a real MQL fires on
+   * an OS theme change while the tab stays open, which is what the script's
+   * listener must answer. */
+  mediaQueryList(query) {
+    const driver = this;
+    return {
+      media: query,
+      get matches() { return driver.mediaMatches(query); },
+      addEventListener(event, fn) { if (event === "change") driver.mqListeners.push(fn); },
+      removeEventListener(event, fn) {
+        const at = driver.mqListeners.indexOf(fn);
+        if (at !== -1) driver.mqListeners.splice(at, 1);
+      },
+      addListener(fn) { driver.mqListeners.push(fn); }, // pre-EventTarget Safari
+      removeListener(fn) {
+        const at = driver.mqListeners.indexOf(fn);
+        if (at !== -1) driver.mqListeners.splice(at, 1);
+      },
+    };
+  }
+  /** Answer a media query for the current fake scheme. A driver that pinned a
+   * predicate instead (the B19 pair tests) keeps the old query-string answer. */
+  mediaMatches(query) {
+    if (this.schemeDark === undefined) return this.matchMedia(query);
+    if (String(query).includes("dark")) return this.schemeDark;
+    if (String(query).includes("light")) return !this.schemeDark;
+    return false;
+  }
+  /** Flip the fake browser colour scheme and notify the script's listener. */
+  setScheme(scheme) {
+    this.schemeDark = scheme === "dark";
+    for (const fn of Array.from(this.mqListeners)) {
+      fn({ matches: this.schemeDark, media: "(prefers-color-scheme: dark)" });
+    }
+  }
   // The `[rel~='icon']` selector the script uses, resolved against the stub
   // DOM: detached nodes are gone, so a normalized/removed link stops matching.
   querySelectorAll(sel) {
@@ -1246,7 +1296,7 @@ class BrowserDriver {
   get effectiveLink() {
     const connected = this.links.filter((l) => l.isConnected);
     // Honour `media` when the stub has one, so "run" and "assert" agree.
-    const live = connected.filter((l) => l.__attrs.media === undefined || this.matchMedia(l.__attrs.media));
+    const live = connected.filter((l) => l.__attrs.media === undefined || this.mediaMatches(l.__attrs.media));
     const pick = live.length ? live : connected;
     return pick.length ? pick[pick.length - 1] : null;
   }
@@ -1583,6 +1633,92 @@ console.log("\n=== Part 2: browser injected script ===");
     "before=" + beforeRepaint + " now=" + dark.links.length + " connected=" +
     dark.links.map((l) => (l.isConnected ? "+" : "-")).join("") +
     " href=" + dark.href.slice(0, 60));
+
+  // B19g the offline-safe copy must be captured from the variant THIS scheme
+  // selected. The shell lists favicon-dark.svg FIRST, so capturing before
+  // normalizeIconLinks() cached the white artwork for a light tab — an outage
+  // then restored a white whale onto a white tab strip. Assert on the fetched
+  // URL (the FileReader stub returns one fixed data URI for every blob).
+  const restoreVariant = async (scheme) => {
+    const driver = new BrowserDriver({ links: shellPair(), scheme, withFileReader: true });
+    const fetched = [];
+    const origRes = { ok: true, status: 200, blob: async () => ({}) };
+    await driver.pump((url) => {
+      fetched.push(url);
+      if (url.includes("/base.svg")) return driver.svgRes(BASE_SVG);
+      if (url.includes("favicon")) return origRes;
+      return driver.statusRes({ state: "running", active: 1, states: DEFAULT_STATES });
+    });
+    await driver.pump((url) =>
+      (url.includes("/base.svg") ? driver.svgRes(BASE_SVG) : new Error("unexpected " + url)));
+    await tick();
+    return fetched.filter((u) => u.includes("favicon"));
+  };
+  const lightOrig = await restoreVariant("light");
+  ok("B19g a light tab caches the LIGHT variant as its offline copy",
+    lightOrig.some((u) => u.endsWith("/favicon.svg")) &&
+    !lightOrig.some((u) => u.includes("favicon-dark.svg")),
+    JSON.stringify(lightOrig));
+  const darkOrig = await restoreVariant("dark");
+  ok("B19h a dark tab caches the DARK variant as its offline copy",
+    darkOrig.some((u) => u.includes("favicon-dark.svg")),
+    JSON.stringify(darkOrig));
+
+  // B21 the TAB STRIP — not the page — decides whether the built-in idle ink is
+  // legible, and it follows the browser/OS colour scheme. The shell answers
+  // with its theme-scoped pair (#000 light / #fff dark); normalizeIconLinks()
+  // folds that pair into ONE link, so the script must switch the ink itself.
+  // Only the untouched built-in default flips: a configured idle colour is the
+  // user's call (it is how instances are told apart) and is painted as-is.
+  const lightInk = new BrowserDriver({ scheme: "light" });
+  await lightInk.ready({ state: "idle", active: 0, states: DEFAULT_STATES });
+  ok("B21a light chrome keeps the built-in #1a1a1a idle ink",
+    lightInk.href.includes("1a1a1a") && !lightInk.href.includes("ffffff"),
+    lightInk.href.slice(0, 160));
+
+  const darkInk = new BrowserDriver({ scheme: "dark" });
+  await darkInk.ready({ state: "idle", active: 0, states: DEFAULT_STATES });
+  ok("B21b dark chrome paints the idle whale white (the shell's favicon-dark.svg)",
+    darkInk.href.includes("ffffff") && !darkInk.href.includes("1a1a1a"),
+    darkInk.href.slice(0, 160));
+
+  // A live scheme flip repaints through the state-change path — a FRESH <link>
+  // node, the only repaint Safari honours — instead of waiting for the poll.
+  const swapsBefore = darkInk.removed.length;
+  ok("B21c the script registered a colour-scheme listener",
+    darkInk.mqListeners.length === 1, "listeners=" + darkInk.mqListeners.length);
+  darkInk.setScheme("light");
+  ok("B21d flipping to light swaps the node and restores the light ink",
+    darkInk.removed.length === swapsBefore + 1 &&
+    darkInk.href.includes("1a1a1a") && !darkInk.href.includes("ffffff"),
+    "removed=" + darkInk.removed.length + " href=" + darkInk.href.slice(0, 120));
+  darkInk.setScheme("dark");
+  ok("B21e flipping back repaints the white ink", darkInk.href.includes("ffffff"));
+
+  const customIdle = { ...DEFAULT_STATES, idle: { effect: "static", colors: ["#5B8DEF"] } };
+  const customInk = new BrowserDriver({ scheme: "dark", states: customIdle });
+  await customInk.ready({ state: "idle", active: 0, states: customIdle });
+  ok("B21f a configured idle colour is painted verbatim in dark chrome",
+    customInk.href.includes("5B8DEF") && !customInk.href.includes("ffffff"),
+    customInk.href.slice(0, 140));
+
+  // The same default in another spelling is still "the untouched default".
+  const upperIdle = { ...DEFAULT_STATES, idle: { effect: "static", colors: ["#1A1A1A"] } };
+  const upperInk = new BrowserDriver({ scheme: "dark", states: upperIdle });
+  await upperInk.ready({ state: "idle", active: 0, states: upperIdle });
+  ok("B21g the default in another case still flips", upperInk.href.includes("ffffff"));
+
+  // Folder glyphs sit on the PAGE, not the tab strip, and only non-idle states
+  // are ever drawn there: a dark scheme must not bleach them.
+  const wsInk = new BrowserDriver({ scheme: "dark", workspaceRows: ["wsA"] });
+  await wsInk.ready({ state: "running", active: 1, states: DEFAULT_STATES });
+  await wsInk.poll({
+    state: "running", active: 1, states: DEFAULT_STATES,
+    workspaces: { wsA: { state: "running", active: 1 } },
+  });
+  ok("B21h workspace folder icons keep their state colour in dark chrome",
+    wsInk.wsFrame("wsA").includes("FACC15") && !wsInk.wsFrame("wsA").includes("ffffff"),
+    wsInk.wsFrame("wsA").slice(0, 140));
 
   // B20 sidebar workspace folder icons. A workspace with active sessions
   // shows the SAME frame the favicon would (whale at 1, count block at >=2),
