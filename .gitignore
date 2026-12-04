@@ -5,3 +5,8 @@ node_modules/
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+
+# Local-only tool artifacts
+.dsh/
+.playwright-mcp/
+.visual-check/
