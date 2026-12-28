@@ -102,7 +102,7 @@ function makeCtx(opts = {}) {
   const timers = [];
   let agentsList = [];
   const ctx = {
-    get: (k) => (k === "config" ? {} : k === "workspaceRegistry" ? opts.workspaceRegistry : undefined),
+    get: (k) => (k === "config" ? {} : k === "workspaceRegistry" ? opts.workspaceRegistry : opts.services?.[k]),
     webServer: {
       register: (r) => routes.push(r),
       tapIndex: (fn) => taps.push(fn),
@@ -215,7 +215,7 @@ const { default: plugin } = await import(new URL("../lib/index.js", import.meta.
   // H1 contract shape
   ok("H1 plugin contract shape", plugin && plugin.name === "dsh-web-icon-indicator",
     "name=" + plugin?.name);
-  eq("H1b inject list", plugin.inject, ["webServer", "timer", "agents", "fs"]);
+  eq("H1b inject list", plugin.inject, ["webServer", "agents", "fs"]);
   ok("H1c Config schema + namespace exported",
     !!plugin.Config && plugin.Config === plugin.CONFIG_SCHEMA && !!plugin.CONFIG_SCHEMA,
     typeof plugin.Config);
@@ -985,6 +985,62 @@ const { default: plugin } = await import(new URL("../lib/index.js", import.meta.
   const st2 = status(ht);
   ok("H31g registry failure -> status still serves without workspaces",
     !("workspaces" in st2) && st2.state === "running");
+}
+
+// ============================================================================
+// PART 1d — timer service resolution across Cordis generations
+// ============================================================================
+{
+  const status = (h) => {
+    const res = fakeRes();
+    h.routes.find((r) => r.kind === "exact").handler(null, res);
+    return JSON.parse(res.body);
+  };
+  // DSH ≥ 0.4 / Cordis 4 exposes the timer only as `std:timer` (no `timer`).
+  const stdTimers = [];
+  const ht = makeCtx({
+    services: {
+      "std:timer": {
+        timeout: (cb, ms) => {
+          const t = { cb, ms, fired: false };
+          stdTimers.push(t);
+          return () => { t.fired = true; };
+        },
+      },
+    },
+  });
+  plugin.apply(ht.ctx, {});
+  ht.setAgents([{ id: "T", status: "running" }]);
+  status(ht);
+  ht.setAgents([{ id: "T", status: "idle" }]);
+  const st = status(ht);
+  ok("H32a std:timer resolved weakly (new Cordis line)",
+    st.state === "done" && stdTimers.length === 1 && ht.timers.length === 0,
+    JSON.stringify({ state: st.state, std: stdTimers.length, legacy: ht.timers.length }));
+  stdTimers[0].cb();
+  eq("H32b done hold expiring via std:timer", status(ht).state, "idle");
+
+  // Legacy line: the same shape is registered as `timer`.
+  const legacyTimers = [];
+  const hl = makeCtx({
+    services: {
+      timer: {
+        timeout: (cb, ms) => {
+          const t = { cb, ms, fired: false };
+          legacyTimers.push(t);
+          return () => { t.fired = true; };
+        },
+      },
+    },
+  });
+  plugin.apply(hl.ctx, {});
+  hl.setAgents([{ id: "L", status: "running" }]);
+  status(hl);
+  hl.setAgents([{ id: "L", status: "idle" }]);
+  const sl = status(hl);
+  ok("H32c legacy timer service resolved through ctx.get",
+    sl.state === "done" && legacyTimers.length === 1 && hl.timers.length === 0,
+    JSON.stringify({ state: sl.state, legacy: legacyTimers.length, fallback: hl.timers.length }));
 }
 
 // ============================================================================

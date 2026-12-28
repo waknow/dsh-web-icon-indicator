@@ -206,7 +206,7 @@ export interface DshWebIconColorWarning {
  */
 declare const plugin: {
   name: "dsh-web-icon-indicator";
-  inject: readonly ["webServer", "timer", "agents", "fs"];
+  inject: readonly ["webServer", "agents", "fs"];
   Config: unknown;
   apply(ctx: unknown, config?: unknown): void;
   /** Settings namespace on DSH ≥ 0.1.7 (= the profile entry id). */
