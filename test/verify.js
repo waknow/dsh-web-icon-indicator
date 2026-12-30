@@ -1044,6 +1044,49 @@ const { default: plugin } = await import(new URL("../lib/index.js", import.meta.
 }
 
 // ============================================================================
+// PART 1e — structured index injections (DSH >= 0.4; Web and Desktop)
+// ============================================================================
+{
+  // DSH >= 0.4 serves the page through collectIndexInjections/renderIndex on
+  // the Web host, and ships the same rows in the Desktop shell's boot payload.
+  // The Desktop static index never runs tapIndex, so the script must travel
+  // as a structured `script` row there.
+  const h = makeCtx();
+  h.ctx.webServer.collectIndexInjections = () => [];
+  plugin.apply(h.ctx, {});
+  ok("H33a structured host uses the row carrier, not tapIndex",
+    h.taps.length === 0 && (h.onHandlers["webserver/index-inject"] || []).length === 1,
+    JSON.stringify({ taps: h.taps.length, rows: (h.onHandlers["webserver/index-inject"] || []).length }));
+  const table = [];
+  emit(h.onHandlers, "webserver/index-inject", table, null);
+  const row = table[0];
+  ok("H33b structured script row is injected at body",
+    table.length === 1 && !!row && row.kind === "script" && row.placement === "body" &&
+    row.text.indexOf("window.__DSH_WEB_ICON_INDICATOR__") !== -1 &&
+    row.text.indexOf("dsh-web-icon-status.json") !== -1,
+    JSON.stringify(table).slice(0, 220));
+  ok("H33c structured row text cannot close its script element early",
+    !!row && !/<\/script/i.test(row.text));
+  // Old Web-only hosts have no collectIndexInjections and keep the raw tap.
+  const hf = makeCtx();
+  plugin.apply(hf.ctx, {});
+  ok("H33d host without collectIndexInjections keeps tapIndex fallback",
+    hf.taps.length === 1 && (hf.onHandlers["webserver/index-inject"] || []).length === 0,
+    JSON.stringify({ taps: hf.taps.length, rows: (hf.onHandlers["webserver/index-inject"] || []).length }));
+  // A live settings write must be reflected by the next collected row.
+  const hl = makeCtx();
+  hl.ctx.webServer.collectIndexInjections = () => [];
+  const opts = liveApply(hl);
+  opts.setSource(() => ({ states: { running: { effect: "static", colors: ["#123456"] } } }));
+  opts.onChange();
+  const liveTable = [];
+  emit(hl.onHandlers, "webserver/index-inject", liveTable, null);
+  ok("H33e refreshed config reaches the next structured row",
+    !!liveTable[0] && liveTable[0].text.indexOf("#123456") !== -1,
+    liveTable[0] && liveTable[0].text.slice(0, 160));
+}
+
+// ============================================================================
 // PART 2 — browser injected script (real template, VM + DOM/fetch/rAF stubs)
 // ============================================================================
 function makeFakeLink(initialHref, attrs) {
