@@ -157,13 +157,13 @@
   var I18N = {
     zh: {
       "title": "dsh-web-icon-indicator — 会话状态，一眼可见",
-      "nav.states": "状态", "nav.count": "多 Agent", "nav.effects": "特效",
+      "nav.states": "状态", "nav.count": "多 Agent", "nav.workspace": "工作区", "nav.effects": "特效",
       "nav.config": "配置", "nav.how": "原理", "nav.install": "安装", "nav.github": "GitHub",
-      "hero.eyebrow": "DeepSeek Harness · 浏览器标签页插件",
+      "hero.eyebrow": "DeepSeek Harness · 会话状态图标插件",
       "hero.h1a": "会话状态，", "hero.h1b": "一眼可见。",
-      "hero.sub": "dsh-web-icon-indicator 把 DSH 会话状态实时映射到浏览器标签页图标：待机、运行中、等待输入、完成——即使标签页沉在后台、甚至被钉住，也一眼看清哪些会话需要你处理。",
+      "hero.sub": "dsh-web-icon-indicator 把 DSH 会话状态实时显示到浏览器标签页图标和侧栏工作区文件夹：待机、运行中、提问、完成——Web 与 Desktop 都能用，即使标签页沉在后台，也一眼看清哪些会话需要你处理。",
       "hero.cta.github": "查看 GitHub", "hero.cta.npm": "npm",
-      "hero.hint": "无需构建、零依赖 · 一个 base.svg 模板，浏览器端逐帧上色",
+      "hero.hint": "Web 与 Desktop 双端支持 · 也可在 DSH 插件页直接搜索安装",
       "hero.tab.title": "DeepSeek Harness — Web",
       "hero.pinned.title": "3 个会话",
       "hero.url": "localhost:3080",
@@ -186,6 +186,16 @@
       "count.l2": "活动会话 2–99 —— 显示满幅数字块，字号随位数自适应（16px 钉住标签页依然可读）",
       "count.l3": "活动会话 100+ —— 显示 99+；asking 优先时数字块同样红黄闪烁",
       "count.fig": "图示 · 活动 Agent 数与标签页图标",
+      "workspace.eyebrow": "不止标签页", "workspace.h2": "工作区文件夹，也会亮起来",
+      "workspace.sub": "在按工作区分组的侧栏里，每个工作区的文件夹图标会显示该工作区的状态和活跃会话数；空闲时保持原生文件夹。",
+      "workspace.p1": "同一工作区多个会话同时活跃时，图标切换为实时数量；每个工作区独立汇总，互不干扰。",
+      "workspace.point1": "Web 版与 Desktop 桌面版都支持",
+      "workspace.point2": "桌面版没有标签栏，侧栏工作区图标是主要效果",
+      "workspace.point3": "空闲时恢复原生文件夹，完全看不出插件存在",
+      "workspace.mock.head": "工作区",
+      "workspace.mock.running": "运行中 · 1 个会话",
+      "workspace.mock.asking": "等待输入 · 2 个会话",
+      "workspace.mock.idle": "空闲 · 原生文件夹",
       "effects.eyebrow": "视觉语言", "effects.h2": "六种内置特效",
       "effects.sub": "浏览器从不播放 favicon 里的 SVG 动画——所以本页的每个特效都和插件一样，由 JavaScript 逐帧重建。点击任意卡片在下方试玩。",
       "fx.static.desc": "单帧纯色，使用 colors[0]",
@@ -200,16 +210,16 @@
       "pg.sync": "同步到本页标签页图标",
       "pg.sync.hint": "开启后，浏览器标签页上真实的 favicon 会跟随这里的配置实时变化——正是插件在 DSH 页面里做的事。看看你的标签页 →",
       "config.eyebrow": "零 YAML", "config.h2": "设置页里的完整配置界面",
-      "config.p1": "DSH ≥ 0.1.2 时，Web GUI 的「设置 → 插件」里会出现一张 Favicon indicator 卡片，点开即见完整设置：顶部是**默认图标颜色**（待机鲸鱼唯一的设置项）——改成一个与众不同的颜色，多开实例时标签页就一眼可分，配得太接近其它状态色时卡片会当场告警；下面是「配色一览」，以及提问/完成驻留和 running / asking / done 三个状态的详细配置。颜色一律以**色块**呈现，点击即打开系统取色器，卡片本身不打印十六进制文本。",
-      "config.p2": "改动保存进 profile 的 settings.yaml，并在约 1 秒内同步到正在运行的标签页——无需重启宿主，也无需刷新页面。",
-      "config.step1": "打开 DSH Web GUI，进入「设置」",
-      "config.step2": "切换到「插件」标签页，点开 Favicon indicator 卡片",
-      "config.step3": "展开「Favicon indicator / 标签页图标指示器」卡片：先设默认图标颜色，再逐状态编辑",
-      "config.mock.title": "Favicon indicator", "config.mock.sub": "插件配置",
+      "config.p1": "打开 DSH 左侧的「插件」页面，选择 dsh-web-icon-indicator，即可在插件页里直接设置默认图标颜色、提问/完成驻留时间和各状态外观。Web 版和 Desktop 桌面版都可用。",
+      "config.p2": "保存后约 1 秒同步到已打开的页面——Web 标签页和桌面侧栏工作区图标都会更新，无需刷新或重启。",
+      "config.step1": "打开 DSH 左侧的「插件」页面",
+      "config.step2": "选择「dsh-web-icon-indicator」",
+      "config.step3": "在设置表单中调整颜色、特效、周期和驻留时间",
+      "config.mock.title": "dsh-web-icon-indicator", "config.mock.sub": "设置",
       "config.mock.askhold": "提问驻留", "config.mock.donehold": "完成驻留",
       "config.mock.default": "默认图标颜色", "config.mock.defaultv": "待机 · 一种颜色",
       "config.mock.staticv": "静态", "config.mock.blinkv": "闪烁 · 400ms",
-      "config.mock.foot.ok": "已保存", "config.mock.foot.path": "写入 ~/.dsh/settings.yaml · 保存后 ~1s 生效，无需重启",
+      "config.mock.foot.ok": "已保存", "config.mock.foot.path": "保存后 ~1s 生效 · 无需重启",
       "how.eyebrow": "工作原理", "how.h2": "轻量、健壮、零依赖",
       "how.1.cap": "ONE SVG, REBUILT PER FRAME", "how.1.title": "一个模板，逐帧重绘",
       "how.1.body": "插件只附带一个 base.svg 模板；浏览器每帧把 __COLOR__ 占位符替换为状态色，再编码成 data:image/svg+xml URI。没有按颜色预制的图片文件，也没有多余的请求。",
@@ -218,28 +228,30 @@
       "how.3.cap": "OFFLINE-SAFE BY DESIGN", "how.3.title": "断线自愈，图标永不离场",
       "how.3.body": "状态端点每秒轮询一次，宿主重启后自动重连。宿主停止时标签页不会丢图标——启动时缓存的离线安全 data: URI 副本会接管，首次成功轮询即恢复实时图标。",
       "how.browser": "Chrome / Edge / Firefox 获得完整的实时颜色与特效；Safari 能渲染 SVG favicon，但动态更新受限（尽力而为）。",
-      "install.eyebrow": "开始使用", "install.h2": "一条命令，装进 web profile",
-      "install.card1.title": "从 npm 安装（推荐）",
-      "install.card1.desc": "标准 DSH bundle 插件，安装后 GUI / TUI profile 通过 cordis patch 层自动生效。",
-      "install.card2.title": "从 GitHub 源码安装",
-      "install.card2.desc": "直接跟踪仓库最新提交，适合开发与预览。",
-      "install.note": "需要 DSH ≥ 0.1.2（设置界面所需）。安装后打开 Web GUI → 设置 → 插件，点开 Favicon indicator 卡片即可配置。",
+      "install.eyebrow": "开始使用", "install.h2": "安装到 DSH，只需一步",
+      "install.card1.title": "用 DSH 内置插件管理器（推荐）",
+      "install.card1.desc": "打开左侧「插件」→ 右上角「添加插件」，输入包名并安装；Web 版安装后刷新页面，Desktop 桌面版完整退出并重启应用。",
+      "install.card2.title": "命令行安装（Web 版）",
+      "install.card2.desc": "也可以从 npm 或 GitHub 源码安装到 web profile；Desktop 桌面版请使用内置插件管理器。",
+      "install.note": "Web 版与 Desktop 桌面版都可用。桌面版没有浏览器标签栏，主要可见效果是侧栏工作区文件夹图标和插件设置页；安装或更新后请完整重启一次桌面应用。",
       "copy": "复制", "copied": "已复制 ✓",
       "foot.cta.title": "加入 DSH 插件生态",
       "foot.cta.sub": "dsh-web-icon-indicator 是一个标准的 DSH bundle 插件——欢迎在 GitHub 提 Issue、发 PR，或者现在就把它装进你的 harness 里试试。",
+      "foot.privacy": "本页使用 GoatCounter 匿名访问统计（无 Cookie）",
+      "foot.views": "累计访问", "foot.viewsUnit": "次",
       "foot.license": "以 MIT 许可发布",
       "foot.baseline": "为 DeepSeek Harness 构建 · 一切皆插件",
       "lang.toggle": "EN"
     },
     en: {
       "title": "dsh-web-icon-indicator — Your session state, at a glance",
-      "nav.states": "States", "nav.count": "Multi-agent", "nav.effects": "Effects",
+      "nav.states": "States", "nav.count": "Multi-agent", "nav.workspace": "Workspace", "nav.effects": "Effects",
       "nav.config": "Configure", "nav.how": "How it works", "nav.install": "Install", "nav.github": "GitHub",
-      "hero.eyebrow": "DeepSeek Harness · browser-tab plugin",
+      "hero.eyebrow": "DeepSeek Harness · session-state icon plugin",
       "hero.h1a": "Your session state, ", "hero.h1b": "at a glance.",
-      "hero.sub": "dsh-web-icon-indicator mirrors the DSH session state onto the browser tab favicon — idle, running, waiting for input, done — so background and pinned tabs always tell you which sessions need you.",
+      "hero.sub": "dsh-web-icon-indicator shows DSH session state on the browser tab favicon and sidebar workspace folders — idle, running, asking, done — in both the Web app and Desktop, so you can always tell which sessions need you.",
       "hero.cta.github": "View GitHub", "hero.cta.npm": "npm",
-      "hero.hint": "No build, zero dependencies · one base.svg template, recolored per frame in the browser",
+      "hero.hint": "Web + Desktop · also installable from the DSH Plugins page",
       "hero.tab.title": "DeepSeek Harness — Web",
       "hero.pinned.title": "3 sessions",
       "hero.url": "localhost:3080",
@@ -262,6 +274,16 @@
       "count.l2": "2–99 — a full-frame count block, digit size adapts (readable in pinned tabs)",
       "count.l3": "100+ — shows 99+; when asking wins, the block blinks red/yellow too",
       "count.fig": "Diagram · active agents vs. favicon",
+      "workspace.eyebrow": "More than tabs", "workspace.h2": "Workspace folders light up too",
+      "workspace.sub": "In a sidebar grouped by workspace, each workspace's folder icon shows that workspace's state and active session count; idle workspaces keep the native folder.",
+      "workspace.p1": "When several sessions are active in one workspace, the icon becomes a live count; every workspace aggregates independently.",
+      "workspace.point1": "Works in both the Web app and DSH Desktop",
+      "workspace.point2": "Desktop has no tab strip, so workspace icons are its main effect",
+      "workspace.point3": "Idle workspaces return to the native folder — invisible until needed",
+      "workspace.mock.head": "Workspaces",
+      "workspace.mock.running": "Running · 1 session",
+      "workspace.mock.asking": "Asking · 2 sessions",
+      "workspace.mock.idle": "Idle · native folder",
       "effects.eyebrow": "Visual language", "effects.h2": "Six built-in effects",
       "effects.sub": "Browsers never play SVG animations inside a favicon — so every effect on this page is rebuilt frame by frame in JavaScript, exactly like the plugin does. Click a card to try it below.",
       "fx.static.desc": "Single colored frame, colors[0]",
@@ -276,16 +298,16 @@
       "pg.sync": "Sync to this page's tab favicon",
       "pg.sync.hint": "When on, the real favicon of this browser tab follows the controls live — exactly what the plugin does on a DSH page. Check your tab →",
       "config.eyebrow": "Zero YAML", "config.h2": "A full settings UI, built in",
-      "config.p1": "On DSH ≥ 0.1.2, a Favicon indicator card appears under Settings → Plugins — open it and the full form is right there. It leads with the **default icon color** — the idle whale's only knob; give it a value of its own and multiple instances become distinguishable at a glance, and the card warns on the spot when it sits too close to another state's color. Below it: a palette preview, the two hold timings, and the per-state effect / colors / cycle for running, asking and done. Colors are shown as chips you click to open the native picker — the card itself prints no hex text.",
-      "config.p2": "Changes persist to the profile's settings.yaml and reach the running tab within ~1 s — no restart, no reload.",
-      "config.step1": "Open the DSH Web GUI, go to Settings",
-      "config.step2": "Open the Plugins tab, then the Favicon indicator card",
-      "config.step3": "Expand the Favicon indicator card: set the default color first, then edit the states",
-      "config.mock.title": "Favicon indicator", "config.mock.sub": "Plugin config",
+      "config.p1": "Open **Plugins** in the DSH sidebar and select dsh-web-icon-indicator to set the default icon color, asking/done hold times and per-state appearance right on the plugin page. Works in both the Web app and DSH Desktop.",
+      "config.p2": "Changes apply to open pages within about a second — Web tabs and Desktop sidebar workspace icons update with no reload or restart.",
+      "config.step1": "Open the **Plugins** page in the DSH sidebar",
+      "config.step2": "Select dsh-web-icon-indicator",
+      "config.step3": "Adjust colors, effects, cycles and hold times in the settings form",
+      "config.mock.title": "dsh-web-icon-indicator", "config.mock.sub": "Settings",
       "config.mock.askhold": "Asking hold", "config.mock.donehold": "Done hold",
       "config.mock.default": "Default icon color", "config.mock.defaultv": "idle · one color",
       "config.mock.staticv": "Static", "config.mock.blinkv": "Blink · 400ms",
-      "config.mock.foot.ok": "Saved", "config.mock.foot.path": "Written to ~/.dsh/settings.yaml · live in ~1 s, no restart",
+      "config.mock.foot.ok": "Saved", "config.mock.foot.path": "Live in ~1 s · no restart",
       "how.eyebrow": "How it works", "how.h2": "Light, robust, zero-dependency",
       "how.1.cap": "ONE SVG, REBUILT PER FRAME", "how.1.title": "One template, repainted per frame",
       "how.1.body": "The plugin ships a single base.svg template; each frame the browser swaps the __COLOR__ placeholder for the state color and encodes a data:image/svg+xml URI. No per-color icon files, no extra requests.",
@@ -294,15 +316,17 @@
       "how.3.cap": "OFFLINE-SAFE BY DESIGN", "how.3.title": "Self-healing, icon never leaves",
       "how.3.body": "The status endpoint is polled every second and reconnects across host restarts. When the host stops, the tab keeps its icon — an offline-safe data: URI copy cached at startup takes over, and the live icon returns on the first successful poll.",
       "how.browser": "Chrome / Edge / Firefox get the full live colors and effects; Safari renders SVG favicons but updates dynamically on a best-effort basis.",
-      "install.eyebrow": "Get started", "install.h2": "One command into the web profile",
-      "install.card1.title": "Install from npm (recommended)",
-      "install.card1.desc": "A standard DSH bundle plugin; GUI / TUI profiles pick it up through the cordis patch layer automatically.",
-      "install.card2.title": "Install from GitHub source",
-      "install.card2.desc": "Track the repository's latest commit — handy for development and previews.",
-      "install.note": "Requires DSH ≥ 0.1.2 (for the settings UI). After installing, open the Web GUI → Settings → Plugins and open the Favicon indicator card to configure it.",
+      "install.eyebrow": "Get started", "install.h2": "Install into DSH in one step",
+      "install.card1.title": "Use the built-in DSH plugin manager (recommended)",
+      "install.card1.desc": "Open **Plugins** in the sidebar → **Add plugin** at the top right, enter the package name and install. Refresh the page on Web; fully quit and reopen the app on Desktop.",
+      "install.card2.title": "Command line (Web)",
+      "install.card2.desc": "You can also install from npm or GitHub source into the web profile; on Desktop use the built-in plugin manager.",
+      "install.note": "Works in both the Web app and DSH Desktop. Desktop has no browser tab strip, so its main effects are the sidebar workspace folder icons and the plugin settings page; fully restart the Desktop app after installing or updating.",
       "copy": "Copy", "copied": "Copied ✓",
       "foot.cta.title": "Join the DSH plugin ecosystem",
       "foot.cta.sub": "dsh-web-icon-indicator is a standard DSH bundle plugin — file issues, send PRs, or install it into your harness right now.",
+      "foot.privacy": "Anonymous analytics by GoatCounter (no cookies)",
+      "foot.views": "Total views", "foot.viewsUnit": "",
       "foot.license": "Released under the MIT license",
       "foot.baseline": "Built for DeepSeek Harness · everything is a plugin",
       "lang.toggle": "中文"
@@ -364,6 +388,12 @@
     var el = document.getElementById("sc-" + s);
     if (el) addSlot(el, function (now) { return frameSvg(normCfg(s), now); });
   });
+
+  // ---- workspace folder icon previews -------------------------------------
+  var wsRunning = document.getElementById("ws-ic-running");
+  if (wsRunning) addSlot(wsRunning, function (now) { return frameSvg(normCfg("running"), now); });
+  var wsAsking = document.getElementById("ws-ic-asking");
+  if (wsAsking) addSlot(wsAsking, function (now) { return frameSvg(normCfg("asking"), now, 2); });
 
   // ---- multi-agent count demo ----------------------------------------------
   var cnt = 3, askChecked = false;
@@ -520,6 +550,21 @@
   } else {
     revealEls.forEach(function (el) { el.classList.add("in"); });
   }
+
+  // ---- GoatCounter total view count ------------------------------------------
+  (function () {
+    var wrap = document.getElementById("visit-count");
+    var num = document.getElementById("visit-count-num");
+    if (!wrap || !num || typeof fetch !== "function") return;
+    fetch("https://waknow.goatcounter.com/counter/TOTAL.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("counter " + r.status); return r.json(); })
+      .then(function (data) {
+        if (!data || data.count == null || data.count === "") return;
+        num.textContent = String(data.count);
+        wrap.hidden = false;
+      })
+      .catch(function () { wrap.hidden = true; });
+  })();
 
   // ---- language toggle -------------------------------------------------------
   var langBtn = document.getElementById("lang-toggle");

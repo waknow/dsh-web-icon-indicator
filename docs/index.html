@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="light" />
   <title>dsh-web-icon-indicator — 会话状态，一眼可见</title>
-  <meta name="description" content="dsh-web-icon-indicator 把 DSH 会话状态实时映射到浏览器标签页图标：待机、运行中、等待输入、完成——即使标签页沉在后台，也一眼看清哪些会话需要你处理。" />
+  <meta name="description" content="dsh-web-icon-indicator 把 DSH 会话状态实时显示到浏览器标签页图标和侧栏工作区文件夹：待机、运行中、提问、完成——Web 与 Desktop 都能用，一眼看清哪些会话需要你处理。" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="stylesheet" href="style.css" />
   <meta property="og:title" content="dsh-web-icon-indicator — 会话状态，一眼可见" />
-  <meta property="og:description" content="Browser tab favicon reflects the DSH session state: idle / running / asking / done. Recolored and animated in the browser from one base.svg." />
+  <meta property="og:description" content="Show DSH session state (idle / running / asking / done) live on the browser tab favicon and sidebar workspace folder icons, in the Web app and Desktop." />
   <meta property="og:type" content="website" />
 </head>
 <body>
@@ -20,11 +20,12 @@
       <a class="brand" href="./">
         <svg viewBox="0 0 50 50" aria-hidden="true"><use href="#whale" /></svg>
         <span>dsh-web-icon-indicator</span>
-        <span class="brand-badge" data-i18n="hero.eyebrow">DeepSeek Harness · 浏览器标签页插件</span>
+        <span class="brand-badge" data-i18n="hero.eyebrow">DeepSeek Harness · 会话状态图标插件</span>
       </a>
       <nav class="nav-links" aria-label="sections">
         <a href="#states" data-i18n="nav.states">状态</a>
         <a href="#count" data-i18n="nav.count">多 Agent</a>
+        <a href="#workspace" data-i18n="nav.workspace">工作区</a>
         <a href="#effects" data-i18n="nav.effects">特效</a>
         <a href="#config" data-i18n="nav.config">配置</a>
         <a href="#how" data-i18n="nav.how">原理</a>
@@ -44,9 +45,9 @@
   <section class="hero">
     <div class="container hero-grid">
       <div>
-        <span class="eyebrow" data-i18n="hero.eyebrow">DeepSeek Harness · 浏览器标签页插件</span>
+        <span class="eyebrow" data-i18n="hero.eyebrow">DeepSeek Harness · 会话状态图标插件</span>
         <h1><span data-i18n="hero.h1a">会话状态，</span><span class="hl" data-i18n="hero.h1b">一眼可见。</span></h1>
-        <p class="hero-sub" data-i18n="hero.sub">dsh-web-icon-indicator 把 DSH 会话状态实时映射到浏览器标签页图标：待机、运行中、等待输入、完成——即使标签页沉在后台、甚至被钉住，也一眼看清哪些会话需要你处理。</p>
+        <p class="hero-sub" data-i18n="hero.sub">dsh-web-icon-indicator 把 DSH 会话状态实时显示到浏览器标签页图标和侧栏工作区文件夹：待机、运行中、提问、完成——Web 与 Desktop 都能用，即使标签页沉在后台，也一眼看清哪些会话需要你处理。</p>
         <div class="hero-cmd">
           <span class="dollar">$</span>
           <code>dsh plugin --profile web add dsh-web-icon-indicator@latest</code>
@@ -59,7 +60,7 @@
           </a>
           <a class="btn btn-ghost" href="https://www.npmjs.com/package/dsh-web-icon-indicator" target="_blank" rel="noopener">npm</a>
         </div>
-        <p class="hero-hint" data-i18n="hero.hint">无需构建、零依赖 · 一个 base.svg 模板，浏览器端逐帧上色</p>
+        <p class="hero-hint" data-i18n="hero.hint">Web 与 Desktop 双端支持 · 也可在 DSH 插件页直接搜索安装</p>
       </div>
 
       <div>
@@ -186,8 +187,47 @@
     </div>
   </section>
 
+  <!-- ===== workspace icons ===== -->
+  <section class="section alt" id="workspace">
+    <div class="container">
+      <div class="sec-head reveal">
+        <div class="sec-label" data-i18n="workspace.eyebrow">不止标签页</div>
+        <h2 data-i18n="workspace.h2">工作区文件夹，也会亮起来</h2>
+        <p class="sec-sub" data-i18n="workspace.sub">在按工作区分组的侧栏里，每个工作区的文件夹图标会显示该工作区的状态和活跃会话数；空闲时保持原生文件夹。</p>
+      </div>
+      <div class="ws-grid reveal">
+        <div class="ws-copy">
+          <p data-i18n="workspace.p1">同一工作区多个会话同时活跃时，图标切换为实时数量；每个工作区独立汇总，互不干扰。</p>
+          <ul class="ws-points">
+            <li data-i18n="workspace.point1">Web 版与 Desktop 桌面版都支持</li>
+            <li data-i18n="workspace.point2">桌面版没有标签栏，侧栏工作区图标是主要效果</li>
+            <li data-i18n="workspace.point3">空闲时恢复原生文件夹，完全看不出插件存在</li>
+          </ul>
+        </div>
+        <div class="ws-mock" aria-hidden="true">
+          <div class="ws-mock-head" data-i18n="workspace.mock.head">工作区</div>
+          <div class="ws-row">
+            <span class="ws-ic" id="ws-ic-running"></span>
+            <span class="ws-name">dsh-web-icon-indicator</span>
+            <span class="ws-note" data-i18n="workspace.mock.running">运行中 · 1 个会话</span>
+          </div>
+          <div class="ws-row">
+            <span class="ws-ic" id="ws-ic-asking"></span>
+            <span class="ws-name">research</span>
+            <span class="ws-note" data-i18n="workspace.mock.asking">等待输入 · 2 个会话</span>
+          </div>
+          <div class="ws-row">
+            <span class="ws-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/></svg></span>
+            <span class="ws-name">idle-project</span>
+            <span class="ws-note" data-i18n="workspace.mock.idle">空闲 · 原生文件夹</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ===== effects playground ===== -->
-  <section class="section alt" id="effects">
+  <section class="section" id="effects">
     <div class="container">
       <div class="sec-head reveal">
         <div class="sec-label" data-i18n="effects.eyebrow">视觉语言</div>
@@ -289,19 +329,19 @@
       <div class="config-copy reveal">
         <div class="sec-label" data-i18n="config.eyebrow">零 YAML</div>
         <h2 data-i18n="config.h2">设置页里的完整配置界面</h2>
-        <p data-i18n="config.p1">DSH ≥ 0.1.2 时，Web GUI 的「设置 → 插件」里会出现一张 Favicon indicator 卡片，点开即见完整设置：每个状态一行，特效、颜色、周期全部可视化编辑，还带实时色板预览。</p>
-        <p data-i18n="config.p2">改动保存进 profile 的 settings.yaml，并在约 1 秒内同步到正在运行的标签页——无需重启宿主，也无需刷新页面。</p>
+        <p data-i18n="config.p1">打开 DSH 左侧的「插件」页面，选择 dsh-web-icon-indicator，即可在插件页里直接设置默认图标颜色、提问/完成驻留时间和各状态外观。Web 版和 Desktop 桌面版都可用。</p>
+        <p data-i18n="config.p2">保存后约 1 秒同步到已打开的页面——Web 标签页和桌面侧栏工作区图标都会更新，无需刷新或重启。</p>
         <ol class="steps">
-          <li><span class="n">1</span><span data-i18n="config.step1">打开 DSH Web GUI，进入「设置」</span></li>
-          <li><span class="n">2</span><span data-i18n="config.step2">切换到「插件」标签页，打开「插件配置」</span></li>
-          <li><span class="n">3</span><span data-i18n="config.step3">展开「Favicon indicator / 标签页图标指示器」卡片，逐状态编辑</span></li>
+          <li><span class="n">1</span><span data-i18n="config.step1">打开 DSH 左侧的「插件」页面</span></li>
+          <li><span class="n">2</span><span data-i18n="config.step2">选择「dsh-web-icon-indicator」</span></li>
+          <li><span class="n">3</span><span data-i18n="config.step3">在设置表单中调整颜色、特效、周期和驻留时间</span></li>
         </ol>
       </div>
       <div class="mock reveal" aria-hidden="true">
         <div class="mock-head">
           <svg viewBox="0 0 50 50" style="color:#4D6BFE"><use href="#whale" /></svg>
-          <span data-i18n="config.mock.title">Favicon indicator</span>
-          <span class="sub" data-i18n="config.mock.sub">插件配置</span>
+          <span data-i18n="config.mock.title">dsh-web-icon-indicator</span>
+          <span class="sub" data-i18n="config.mock.sub">设置</span>
         </div>
         <div class="mock-row"><span class="dot" style="background:#1a1a1a"></span><span class="k" data-i18n="config.mock.default">默认图标颜色</span><span class="v" data-i18n="config.mock.defaultv">待机 · 一种颜色</span></div>
         <div class="mock-row"><span class="dot" style="background:#FACC15"></span><span class="k">running</span><span class="v" data-i18n="config.mock.staticv">静态</span></div>
@@ -311,7 +351,7 @@
         <div class="mock-row"><span class="dot" style="background:#d6dade"></span><span class="k" data-i18n="config.mock.donehold">完成驻留</span><span class="v">5000 ms</span></div>
         <div class="mock-foot">
           <span class="ok" data-i18n="config.mock.foot.ok">已保存</span>
-          <span data-i18n="config.mock.foot.path">写入 ~/.dsh/settings.yaml · 保存后 ~1s 生效，无需重启</span>
+          <span data-i18n="config.mock.foot.path">保存后 ~1s 生效 · 无需重启</span>
         </div>
       </div>
     </div>
@@ -350,21 +390,25 @@
     <div class="container">
       <div class="sec-head reveal">
         <div class="sec-label" data-i18n="install.eyebrow">开始使用</div>
-        <h2 data-i18n="install.h2">一条命令，装进 web profile</h2>
+        <h2 data-i18n="install.h2">安装到 DSH，只需一步</h2>
       </div>
       <div class="install-grid">
         <div class="code-card reveal">
-          <h3 data-i18n="install.card1.title">从 npm 安装（推荐）</h3>
-          <p class="desc" data-i18n="install.card1.desc">标准 DSH bundle 插件，安装后 GUI / TUI profile 通过 cordis patch 层自动生效。</p>
+          <h3 data-i18n="install.card1.title">用 DSH 内置插件管理器（推荐）</h3>
+          <p class="desc" data-i18n="install.card1.desc">打开左侧「插件」→ 右上角「添加插件」，输入包名并安装；Web 版安装后刷新页面，Desktop 桌面版完整退出并重启应用。</p>
+          <div class="code">
+            <code>dsh-web-icon-indicator</code>
+            <button class="copy-btn" type="button" data-copy="dsh-web-icon-indicator" data-i18n="copy">复制</button>
+          </div>
+        </div>
+        <div class="code-card reveal">
+          <h3 data-i18n="install.card2.title">命令行安装（Web 版）</h3>
+          <p class="desc" data-i18n="install.card2.desc">也可以从 npm 或 GitHub 源码安装到 web profile；Desktop 桌面版请使用内置插件管理器。</p>
           <div class="code">
             <span class="dollar">$</span>
             <code>dsh plugin --profile web add dsh-web-icon-indicator@latest</code>
             <button class="copy-btn" type="button" data-copy="dsh plugin --profile web add dsh-web-icon-indicator@latest" data-i18n="copy">复制</button>
           </div>
-        </div>
-        <div class="code-card reveal">
-          <h3 data-i18n="install.card2.title">从 GitHub 源码安装</h3>
-          <p class="desc" data-i18n="install.card2.desc">直接跟踪仓库最新提交，适合开发与预览。</p>
           <div class="code">
             <span class="dollar">$</span>
             <code>dsh plugin --profile web add github:waknow/dsh-web-icon-indicator</code>
@@ -373,8 +417,8 @@
         </div>
       </div>
       <div class="install-note reveal">
-        <span class="badge-dsh">DSH ≥ 0.1.2</span>
-        <span data-i18n="install.note">需要 DSH ≥ 0.1.2（设置界面所需）。安装后打开 Web GUI → 设置 → 插件，点开 Favicon indicator 卡片即可配置。</span>
+        <span class="badge-dsh">Web ≥ 0.1.2 · Desktop ≥ 0.4</span>
+        <span data-i18n="install.note">Web 版与 Desktop 桌面版都可用。桌面版没有浏览器标签栏，主要可见效果是侧栏工作区文件夹图标和插件设置页；安装或更新后请完整重启一次桌面应用。</span>
       </div>
     </div>
   </section>
@@ -404,6 +448,12 @@
           <a href="https://github.com/waknow/dsh-web-icon-indicator/releases" target="_blank" rel="noopener">Releases</a>
           <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin" target="_blank" rel="noopener">awesome-dsh-plugin</a>
           <a href="https://www.deepseek.com/harness/" target="_blank" rel="noopener">DeepSeek Harness</a>
+          <span data-i18n="foot.privacy">本页使用 GoatCounter 匿名访问统计（无 Cookie）</span>
+          <span class="visit-count" id="visit-count" hidden>
+            <span data-i18n="foot.views">累计访问</span>
+            <strong id="visit-count-num"></strong>
+            <span data-i18n="foot.viewsUnit">次</span>
+          </span>
           <span data-i18n="foot.license">以 MIT 许可发布</span>
         </span>
       </div>
@@ -413,5 +463,7 @@
   <noscript><p style="text-align:center;padding:16px;color:#6a7280">This page's live previews require JavaScript. / 本页的实时演示需要启用 JavaScript。</p></noscript>
 
   <script src="main.js"></script>
+  <script data-goatcounter="https://waknow.goatcounter.com/count"
+          async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
