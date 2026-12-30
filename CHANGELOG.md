@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.7.2...v0.8.0) (2026-12-30)
+
+### Added
+
+* support the DSH Desktop shell ([e0cb546](https://github.com/waknow/dsh-web-icon-indicator/commit/e0cb546bdbb795126428c8054bdb59cfe1ae8705))
+
+### Changed
+
+* overhaul product docs and add analytics ([ec1c3de](https://github.com/waknow/dsh-web-icon-indicator/commit/ec1c3de7264b5163a3ea76f0e6c8d2111f94d8da))
+
 ## [0.7.2](https://github.com/waknow/dsh-web-icon-indicator/compare/v0.7.1...v0.7.2) (2026-12-28)
 
 ### Fixed
